@@ -1,0 +1,30 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Idea Vote",
+        "supportEmail": "eunchae.vv@gmail.com",
+        "authorizedRedirectUris": [
+          "https://idea-vote-eunchae-26.firebaseapp.com/__/auth/handler"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "*.md",
+      ".git/**",
+      "**/.*"
+    ]
+  }
+}

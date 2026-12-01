@@ -1,15 +1,16 @@
 # 💡 Idea Vote — 익명 아이디어 워크숍 & 실시간 투표 웹앱
 
-워크숍이나 회의에서 참가자들이 로그인 없이 6자리 참여 코드만으로 자유롭게 아이디어를 익명 제출하고, 좋아요 투표를 통해 공감도가 높은 아이디어를 실시간으로 확인할 수 있는 순수 HTML / CSS / JavaScript 웹 애플리케이션입니다.
+워크숍이나 회의에서 참가자들이 로그인 없이 6자리 참여 코드만으로 자유롭게 아이디어를 익명 제출하고, 좋아요 투표를 통해 공감도가 높은 아이디어를 실시간으로 확인할 수 있는 Firebase 기반 웹 애플리케이션입니다.
 
-> 상세 기획서는 [`Idea_Vote_PRD.md`](./Idea_Vote_PRD.md)에서 확인할 수 있습니다.
+- **배포 URL**: https://idea-vote-eunchae-26.web.app
+- **상세 기획서**: [`Idea_Vote_PRD.md`](./Idea_Vote_PRD.md)
 
 ---
 
 ## ✨ 주요 기능
 
 ### 진행자 (Host)
-- **Google 계정 로그인 UI**: 데모 계정 선택 또는 이름/이메일 입력으로 간편 로그인
+- **Google 계정 로그인**: Firebase Authentication (`GoogleAuthProvider`) 기반 실제 Google OAuth 로그인
 - **워크숍 관리**: 워크숍 생성·수정·삭제, 중복되지 않는 6자리 참여 코드 및 QR 코드 자동 생성
 - **진행 상태 제어**: `대기 중` → `진행 중` → `일시 중지` → `종료됨` 상태 전환
 - **단계별 잠금 제어**: 아이디어 제출 잠금 / 좋아요 투표 잠금 개별 토글
@@ -21,11 +22,11 @@
 - **결과 내보내기**: 순위, 아이디어, 좋아요 수, 제출 시간을 UTF-8 BOM CSV 파일로 다운로드
 
 ### 참가자 (Participant)
-- **로그인 없는 간편 입장**: 6자리 참여 코드 입력 또는 QR 코드 링크(`?code=XXXXXX`)로 바로 참여
-- **완전 익명성**: 브라우저 `localStorage` 기반 익명 토큰(`participantToken`)만 사용하여 작성자 신원 비공개
+- **로그인 없는 간편 입장**: 6자리 참여 코드 입력 또는 QR 코드 링크(`?code=XXXXXX`)로 바로 참여 (내부적으로 Firebase Anonymous Auth 자동 사용)
+- **완전 익명성**: 익명 UID만 사용하여 작성자 신원 비공개
 - **아이디어 제출**: 최대 300자 입력, 실시간 글자 수 카운터, 빈 내용 및 연속 제출(2초 쿨다운) 방지
-- **좋아요 투표**: 아이디어별 좋아요 / 좋아요 취소 및 동일 아이디어 중복 투표 방지
-- **실시간 동기화**: `BroadcastChannel` 및 `storage` 이벤트를 통해 동일 브라우저 내 탭·창 간 실시간 반영
+- **좋아요 투표**: Firestore 트랜잭션 기반 좋아요 / 좋아요 취소 및 동일 아이디어 중복 투표 방지
+- **실시간 동기화**: Cloud Firestore `onSnapshot` 리스너를 통해 모든 기기 간 실시간 반영
 
 ---
 
@@ -33,23 +34,22 @@
 
 ```text
 Idea_Vote_PRD/
-├── index.html          # 메인 HTML (참가자 입장, 진행자 로그인/대시보드/발표 화면, 모달)
-├── styles.css          # 모바일 우선 반응형 UI 및 발표 화면 스타일시트
-├── qrcode.js           # 외부 의존성 없는 오프라인 Canvas QR 코드 생성기
-├── app.js              # 상태 관리, localStorage 저장, 탭 간 실시간 동기화 및 핵심 로직
-├── Idea_Vote_PRD.md    # 제품 요구사항 정의서 (PRD)
-└── README.md           # 프로젝트 안내 문서
+├── index.html              # 메인 HTML (참가자 입장, 진행자 로그인/대시보드/발표 화면, 모달)
+├── styles.css              # 모바일 우선 반응형 UI 및 발표 화면 스타일시트
+├── qrcode.js               # 외부 의존성 없는 오프라인 Canvas QR 코드 생성기
+├── firebase-config.js      # Firebase 프로젝트 SDK 설정
+├── app.js                  # Firebase Auth & Cloud Firestore 실시간 연동 로직
+├── firebase.json           # Firebase Auth / Firestore / Hosting 설정
+├── firestore.rules         # Cloud Firestore 보안 규칙
+├── firestore.indexes.json  # Cloud Firestore 복합 인덱스 설정
+├── .firebaserc             # Firebase 프로젝트 별칭 설정
+├── Idea_Vote_PRD.md        # 제품 요구사항 정의서 (PRD)
+└── README.md               # 프로젝트 안내 문서
 ```
 
 ---
 
-## 🚀 실행 및 테스트 방법
+## 🚀 배포 및 실행
 
-별도의 빌드 과정이나 서버 설치 없이 바로 실행할 수 있습니다.
-
-1. 저장소를 클론하거나 파일을 다운로드한 뒤, `index.html`을 웹 브라우저로 엽니다.
-2. **참가자 체험**: 첫 화면에서 **`샘플 워크숍 코드 (123456) 입력`** 버튼을 클릭해 즉시 아이디어를 작성하고 좋아요 투표를 테스트할 수 있습니다.
-3. **진행자 체험**: 우측 상단 **`진행자 로그인`** → **`Google 계정으로 로그인`** → **`김진행 (Host)`**을 선택하면 대시보드 및 관리/발표 화면을 사용할 수 있습니다.
-4. **실시간 동기화 테스트**: 브라우저 탭을 두 개 열어 한쪽은 진행자 관리 화면, 다른 한쪽은 참가자 화면(`123456`)으로 접속하면 제출·투표·상태 변경이 즉시 반영됩니다.
-
-> **참고**: 현재 버전은 별도 백엔드 없이 브라우저 `localStorage`와 `BroadcastChannel`을 사용하므로, 데이터 저장과 실시간 동기화는 **동일 브라우저 내의 탭/창 간**에서 동작합니다.
+- **라이브 웹앱**: [https://idea-vote-eunchae-26.web.app](https://idea-vote-eunchae-26.web.app)
+- **로컬 테스트**: `npx -y firebase-tools@latest serve` 또는 로컬 정적 서버로 실행 (`localhost`에서 Google 로그인 팝업 테스트 가능)

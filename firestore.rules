@@ -1,0 +1,253 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: workshops
+// Document ID: auto-generated or custom workshopId
+// Fields:
+//   - hostId: string (required, immutable, == request.auth.uid on create)
+//   - title: string (required, 1..100 chars)
+//   - description: string (required, 0..250 chars)
+//   - joinCode: string (required, immutable, 6 chars)
+//   - status: string (required, 'waiting' | 'active' on create; 'waiting' | 'active' | 'paused' | 'ended' on update)
+//   - submitLocked: bool (required)
+//   - voteLocked: bool (required)
+//   - createdAt: timestamp (required, immutable)
+//   - startedAt: timestamp | null (required)
+//   - endedAt: timestamp | null (required)
+//
+// Collection: workshops/{workshopId}/ideas
+// Document ID: auto-generated or custom ideaId
+// Fields:
+//   - content: string (required, immutable, 1..300 chars)
+//   - authorToken: string (required, immutable, == request.auth.uid on create)
+//   - likeCount: int (required, >= 0, == 0 on create, +/- 1 on vote update)
+//   - highlighted: bool (required, == false on create, host-only update)
+//   - deleted: bool (required, == false on create, host-only update)
+//   - createdAt: timestamp (required, immutable)
+//
+// Collection: workshops/{workshopId}/votes
+// Document ID: deterministic '{ideaId}_{uid}'
+// Fields:
+//   - ideaId: string (required, immutable)
+//   - participantToken: string (required, immutable, == request.auth.uid)
+//   - createdAt: timestamp (required, immutable)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated (anonymous or Google/OAuth)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the user is authenticated with a non-anonymous provider (e.g., Google)
+    function isNonAnonymous() {
+      return isAuthenticated() &&
+             request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length on a field
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+             data[field].size() >= minLen &&
+             data[field].size() <= maxLen;
+    }
+
+    // Check if parent workshop document exists
+    function workshopExists(workshopId) {
+      return exists(/databases/$(database)/documents/workshops/$(workshopId));
+    }
+
+    // Fetch parent workshop document
+    function getWorkshop(workshopId) {
+      return get(/databases/$(database)/documents/workshops/$(workshopId));
+    }
+
+    // Check if the current non-anonymous user is the host of the given workshop data
+    function isWorkshopHost(workshopData) {
+      return isNonAnonymous() && workshopData.hostId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in both create and update)
+    // ===============================================================
+
+    function isValidWorkshop(data) {
+      let allowed = [
+        'hostId', 'title', 'description', 'joinCode', 'status',
+        'submitLocked', 'voteLocked', 'createdAt', 'startedAt', 'endedAt'
+      ];
+      return hasRequiredFields(allowed) &&
+             hasOnlyAllowedFields(allowed) &&
+             validStringLength(data, 'hostId', 1, 128) &&
+             validStringLength(data, 'title', 1, 100) &&
+             validStringLength(data, 'description', 0, 250) &&
+             data.joinCode is string && data.joinCode.size() == 6 &&
+             data.status in ['waiting', 'active', 'paused', 'ended'] &&
+             data.submitLocked is bool &&
+             data.voteLocked is bool &&
+             data.createdAt is timestamp &&
+             (data.startedAt == null || data.startedAt is timestamp) &&
+             (data.endedAt == null || data.endedAt is timestamp);
+    }
+
+    function isValidIdea(data) {
+      let allowed = [
+        'content', 'authorToken', 'likeCount', 'highlighted', 'deleted', 'createdAt'
+      ];
+      return hasRequiredFields(allowed) &&
+             hasOnlyAllowedFields(allowed) &&
+             validStringLength(data, 'content', 1, 300) &&
+             validStringLength(data, 'authorToken', 1, 128) &&
+             data.likeCount is int && data.likeCount >= 0 &&
+             data.highlighted is bool &&
+             data.deleted is bool &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidVote(data) {
+      let allowed = ['ideaId', 'participantToken', 'createdAt'];
+      return hasRequiredFields(allowed) &&
+             hasOnlyAllowedFields(allowed) &&
+             validStringLength(data, 'ideaId', 1, 128) &&
+             validStringLength(data, 'participantToken', 1, 128) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidLikeUpdate(workshopId, ideaId) {
+      let votePath = /databases/$(database)/documents/workshops/$(workshopId)/votes/$(ideaId + '_' + request.auth.uid);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount']) &&
+             request.resource.data.likeCount is int &&
+             request.resource.data.likeCount >= 0 &&
+             (
+               (request.resource.data.likeCount == resource.data.likeCount + 1 &&
+                !exists(votePath) &&
+                existsAfter(votePath)) ||
+               (request.resource.data.likeCount == resource.data.likeCount - 1 &&
+                exists(votePath) &&
+                !existsAfter(votePath))
+             );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /workshops/{workshopId} {
+      // Any signed-in user (host or anonymous participant) can read workshops
+      allow read: if isAuthenticated();
+
+      // Only non-anonymous hosts can create a workshop owned by themselves
+      allow create: if isNonAnonymous() &&
+                       isValidWorkshop(request.resource.data) &&
+                       request.resource.data.hostId == request.auth.uid &&
+                       request.resource.data.status in ['waiting', 'active'];
+
+      // Only the non-anonymous host can update their workshop; hostId, joinCode, createdAt are immutable
+      allow update: if isWorkshopHost(resource.data) &&
+                       isValidWorkshop(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['hostId', 'joinCode', 'createdAt']);
+
+      // Only the non-anonymous host can delete their workshop
+      allow delete: if isWorkshopHost(resource.data);
+
+      // -----------------------------------------------------------
+      // Subcollection: ideas
+      // -----------------------------------------------------------
+      match /ideas/{ideaId} {
+        // Any signed-in user can read ideas
+        allow read: if isAuthenticated();
+
+        // Any signed-in user can submit an idea when parent workshop is active and unlocked
+        allow create: if isAuthenticated() &&
+                         workshopExists(workshopId) &&
+                         getWorkshop(workshopId).data.status == 'active' &&
+                         getWorkshop(workshopId).data.submitLocked == false &&
+                         isValidIdea(request.resource.data) &&
+                         request.resource.data.authorToken == request.auth.uid &&
+                         request.resource.data.likeCount == 0 &&
+                         request.resource.data.highlighted == false &&
+                         request.resource.data.deleted == false;
+
+        // Host can toggle highlighted/deleted; participants can atomically +/- 1 likeCount with vote doc
+        allow update: if isValidIdea(request.resource.data) &&
+                         areImmutableFieldsUnchanged(['content', 'authorToken', 'createdAt']) &&
+                         workshopExists(workshopId) &&
+                         (
+                           (isWorkshopHost(getWorkshop(workshopId).data) &&
+                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['highlighted', 'deleted'])) ||
+                           (isAuthenticated() &&
+                            getWorkshop(workshopId).data.status == 'active' &&
+                            getWorkshop(workshopId).data.voteLocked == false &&
+                            isValidLikeUpdate(workshopId, ideaId))
+                         );
+
+        // Only the non-anonymous host of the parent workshop can delete ideas
+        allow delete: if workshopExists(workshopId) &&
+                         isWorkshopHost(getWorkshop(workshopId).data);
+      }
+
+      // -----------------------------------------------------------
+      // Subcollection: votes
+      // -----------------------------------------------------------
+      match /votes/{voteId} {
+        // Users can only read their own votes (allow get when doc does not exist yet for transaction.get)
+        allow get: if isAuthenticated() &&
+                      (resource == null || resource.data.participantToken == request.auth.uid);
+        allow list: if isAuthenticated() &&
+                       resource.data.participantToken == request.auth.uid;
+
+        // Signed-in users can create their own deterministic vote when workshop is active and voteLocked == false
+        allow create: if isAuthenticated() &&
+                         workshopExists(workshopId) &&
+                         getWorkshop(workshopId).data.status == 'active' &&
+                         getWorkshop(workshopId).data.voteLocked == false &&
+                         isValidVote(request.resource.data) &&
+                         voteId == request.resource.data.ideaId + '_' + request.auth.uid &&
+                         request.resource.data.participantToken == request.auth.uid &&
+                         exists(/databases/$(database)/documents/workshops/$(workshopId)/ideas/$(request.resource.data.ideaId));
+
+        // Votes cannot be updated
+        allow update: if false;
+
+        // Signed-in users can delete their own vote when workshop is active and voteLocked == false
+        allow delete: if isAuthenticated() &&
+                         workshopExists(workshopId) &&
+                         getWorkshop(workshopId).data.status == 'active' &&
+                         getWorkshop(workshopId).data.voteLocked == false &&
+                         resource.data.participantToken == request.auth.uid;
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
