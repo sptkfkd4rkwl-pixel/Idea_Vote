@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idea Vote — 익명 아이디어 워크숍 & 실시간 투표</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Network / Sync Status Banner -->
+  <div id="network-banner" class="network-banner hidden" role="alert">
+    <span class="network-dot"></span>
+    <span>연결이 끊어졌습니다. 재연결 중입니다...</span>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header id="app-header" class="app-header">
+    <div class="header-inner">
+      <button type="button" id="brand-home-btn" class="brand-logo" aria-label="홈으로 이동">
+        <span class="logo-icon" aria-hidden="true">💡</span>
+        <span class="logo-text">Idea Vote</span>
+      </button>
+
+      <div class="header-actions">
+        <div id="host-nav-controls" class="host-nav-controls hidden">
+          <button type="button" id="nav-dashboard-btn" class="btn btn-ghost btn-sm">내 워크숍</button>
+          <div class="user-chip" id="user-profile-chip">
+            <span class="user-avatar" id="user-avatar-initial">H</span>
+            <span class="user-name" id="user-display-name">진행자</span>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-outline btn-sm">로그아웃</button>
+        </div>
+
+        <button type="button" id="header-host-login-btn" class="btn btn-outline btn-sm">
+          진행자 로그인
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main" class="app-main">
+    <!-- ==================== VIEW 1: LANDING / PARTICIPANT JOIN ==================== -->
+    <section id="view-landing" class="view active" aria-labelledby="landing-title">
+      <div class="landing-container">
+        <div class="landing-hero">
+          <span class="pill-badge">익명 아이디어 워크숍 &amp; 실시간 투표</span>
+          <h1 id="landing-title" class="landing-title">
+            눈치 보지 않고 자유롭게,<br />
+            <span class="text-gradient">우리 팀의 베스트 아이디어</span>를 찾으세요
+          </h1>
+          <p class="landing-subtitle">
+            참가자는 로그인 없이 6자리 코드만으로 즉시 참여하고,<br class="hide-mobile" />
+            진행자는 실시간 공감 순위를 대형 화면으로 공유할 수 있습니다.
+          </p>
+        </div>
+
+        <div class="join-card card">
+          <h2 class="join-card-title">워크숍 참여하기</h2>
+          <p class="join-card-desc">진행자에게 받은 6자리 참여 코드를 입력하세요.</p>
+
+          <form id="join-form" class="join-form" novalidate>
+            <div class="code-input-wrapper">
+              <label for="join-code-input" class="sr-only">6자리 참여 코드</label>
+              <input
+                type="text"
+                id="join-code-input"
+                class="code-input"
+                placeholder="000000"
+                maxlength="6"
+                inputmode="text"
+                autocomplete="off"
+                aria-describedby="join-error-msg"
+              />
+            </div>
+            <p id="join-error-msg" class="form-error hidden" role="alert"></p>
+            <button type="submit" class="btn btn-primary btn-lg btn-block">
+              참여하기
+            </button>
+          </form>
+
+          <div class="demo-hint">
+            <span>체험해보기:</span>
+            <button type="button" id="fill-demo-code-btn" class="btn-link">
+              샘플 워크숍 코드 (123456) 입력
+            </button>
+          </div>
+        </div>
+
+        <div class="landing-host-cta">
+          <p>워크숍을 직접 열고 싶으신가요?</p>
+          <button type="button" id="landing-host-btn" class="btn btn-ghost">
+            Google 계정으로 진행자 시작하기 →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: HOST LOGIN ==================== -->
+    <section id="view-login" class="view hidden" aria-labelledby="login-title">
+      <div class="auth-container">
+        <div class="auth-card card">
+          <div class="auth-logo">💡 Idea Vote</div>
+          <h1 id="login-title" class="auth-title">진행자 로그인</h1>
+          <p class="auth-desc">워크숍 아이디어를 모으고 함께 투표하세요.</p>
+
+          <button type="button" id="google-login-btn" class="btn-google">
+            <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+            </svg>
+            <span>Google 계정으로 로그인</span>
+          </button>
+
+          <button type="button" id="login-back-btn" class="btn btn-ghost btn-sm mt-16">
+            ← 참여 코드 입력으로 돌아가기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HOST DASHBOARD ==================== -->
+    <section id="view-dashboard" class="view hidden" aria-labelledby="dashboard-title">
+      <div class="container">
+        <div class="dashboard-header">
+          <div>
+            <h1 id="dashboard-title" class="page-title">내 워크숍</h1>
+            <p class="page-subtitle">워크숍을 생성하고 실시간 아이디어 투표를 진행하세요.</p>
+          </div>
+          <button type="button" id="open-create-modal-btn" class="btn btn-primary">
+            + 새 워크숍 만들기
+          </button>
+        </div>
+
+        <div id="workshop-list" class="workshop-grid">
+          <!-- Rendered by JS -->
+        </div>
+
+        <div id="workshop-empty-state" class="empty-state card hidden">
+          <div class="empty-icon">📋</div>
+          <h3>아직 생성된 워크숍이 없습니다</h3>
+          <p>새 워크숍을 만들어 참가자들과 아이디어를 나눠보세요.</p>
+          <button type="button" id="empty-create-btn" class="btn btn-primary mt-12">
+            + 첫 워크숍 만들기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: HOST WORKSHOP MANAGE / PRESENTATION ==================== -->
+    <section id="view-host-workshop" class="view hidden" aria-labelledby="host-ws-title">
+      <div class="container host-ws-container">
+        <!-- Top Control Bar (hidden in fullscreen presentation unless hovered/toggled) -->
+        <div class="host-toolbar card" id="host-toolbar">
+          <div class="toolbar-left">
+            <button type="button" id="back-to-dashboard-btn" class="btn btn-ghost btn-sm">
+              ← 목록
+            </button>
+            <span id="host-status-badge" class="status-badge status-waiting">대기 중</span>
+            <div id="live-indicator" class="live-indicator hidden">
+              <span class="live-dot"></span> LIVE
+            </div>
+          </div>
+
+          <div class="toolbar-controls">
+            <!-- Status Controls -->
+            <button type="button" id="btn-start-ws" class="btn btn-success btn-sm">▶ 시작</button>
+            <button type="button" id="btn-pause-ws" class="btn btn-warning btn-sm hidden">⏸ 일시 중지</button>
+            <button type="button" id="btn-end-ws" class="btn btn-danger btn-sm hidden">⏹ 종료</button>
+
+            <div class="divider-v"></div>
+
+            <!-- Phase Locks (Recommended UX #2) -->
+            <label class="toggle-chip" title="아이디어 제출 잠금">
+              <input type="checkbox" id="toggle-lock-submit" />
+              <span>제출 잠금</span>
+            </label>
+            <label class="toggle-chip" title="좋아요 투표 잠금">
+              <input type="checkbox" id="toggle-lock-vote" />
+              <span>투표 잠금</span>
+            </label>
+
+            <div class="divider-v"></div>
+
+            <button type="button" id="btn-edit-ws" class="btn btn-outline btn-sm">수정</button>
+            <button type="button" id="btn-export-csv" class="btn btn-outline btn-sm">CSV 저장</button>
+            <button type="button" id="btn-presentation-mode" class="btn btn-primary btn-sm">
+              🖥 발표 화면
+            </button>
+          </div>
+        </div>
+
+        <!-- Presentation Exit Floating Button -->
+        <button type="button" id="btn-exit-presentation" class="btn-exit-presentation hidden">
+          발표 화면 종료 (ESC)
+        </button>
+
+        <!-- Workshop Info + QR Banner -->
+        <div class="host-hero-grid">
+          <div class="host-topic-card card">
+            <div class="host-topic-meta">
+              <span class="topic-label">워크숍 주제</span>
+              <div class="stats-pills">
+                <span class="stat-pill">💡 아이디어 <strong id="host-idea-count">0</strong></span>
+                <span class="stat-pill">❤️ 총 좋아요 <strong id="host-like-count">0</strong></span>
+              </div>
+            </div>
+            <h1 id="host-ws-title" class="host-ws-title">워크숍 제목</h1>
+            <p id="host-ws-desc" class="host-ws-desc"></p>
+          </div>
+
+          <div class="host-join-card card">
+            <div class="qr-box" id="host-qr-box" title="클릭하여 QR 코드 크게 보기">
+              <canvas id="host-qr-canvas" width="120" height="120"></canvas>
+            </div>
+            <div class="join-code-info">
+              <span class="join-code-label">참여 코드</span>
+              <div class="join-code-value" id="host-join-code">000000</div>
+              <div class="join-code-actions">
+                <button type="button" id="btn-copy-code" class="btn btn-outline btn-xs">코드 복사</button>
+                <button type="button" id="btn-copy-link" class="btn btn-outline btn-xs">링크 복사</button>
+                <button type="button" id="btn-zoom-qr" class="btn btn-outline btn-xs">QR 확대</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ideas List Header -->
+        <div class="list-controls-bar">
+          <h2 class="section-heading">실시간 아이디어 목록</h2>
+          <div class="sort-tabs" role="tablist" aria-label="정렬 기준">
+            <button type="button" class="sort-tab active" data-sort="popular" id="host-sort-popular">
+              🔥 인기순
+            </button>
+            <button type="button" class="sort-tab" data-sort="latest" id="host-sort-latest">
+              🕒 최신순
+            </button>
+          </div>
+        </div>
+
+        <!-- Host Ideas Grid -->
+        <div id="host-ideas-list" class="ideas-grid">
+          <!-- Rendered by JS -->
+        </div>
+
+        <div id="host-ideas-empty" class="empty-state card hidden">
+          <div class="empty-icon">💬</div>
+          <h3>아직 등록된 아이디어가 없습니다</h3>
+          <p>참가자들이 참여 코드로 입장해 아이디어를 작성하면 이곳에 실시간으로 나타납니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: PARTICIPANT WORKSPACE ==================== -->
+    <section id="view-participant" class="view hidden" aria-labelledby="part-ws-title">
+      <div class="participant-container">
+        <!-- Workshop Header Card -->
+        <div class="part-header-card card">
+          <div class="part-header-top">
+            <span id="part-status-badge" class="status-badge status-active">진행 중</span>
+            <span class="part-code-pill">코드: <strong id="part-join-code">000000</strong></span>
+            <button type="button" id="part-leave-btn" class="btn btn-ghost btn-xs">나가기</button>
+          </div>
+          <h1 id="part-ws-title" class="part-ws-title">워크숍 주제</h1>
+          <p id="part-ws-desc" class="part-ws-desc"></p>
+          <div class="anonymity-badge">
+            <span aria-hidden="true">🔒</span>
+            <span>작성자 정보는 공개되지 않습니다. (완전 익명)</span>
+          </div>
+        </div>
+
+        <!-- Status Notice Banners -->
+        <div id="part-waiting-banner" class="notice-banner notice-waiting hidden">
+          <strong>⏳ 워크숍이 곧 시작됩니다</strong>
+          <p>진행자가 워크숍을 시작하면 아이디어를 제출하고 투표할 수 있습니다.</p>
+        </div>
+
+        <div id="part-paused-banner" class="notice-banner notice-paused hidden">
+          <strong>⏸ 워크숍이 일시 중지되었습니다</strong>
+          <p>현재 아이디어 목록을 확인할 수 있으며, 재개 후 제출 및 투표가 가능합니다.</p>
+        </div>
+
+        <div id="part-ended-banner" class="notice-banner notice-ended hidden">
+          <strong>🏁 워크숍이 종료되었습니다.</strong>
+          <p>최종 인기순 결과를 확인해 보세요. 추가 제출 및 투표는 마감되었습니다.</p>
+        </div>
+
+        <!-- Idea Submission Form (Active State) -->
+        <div id="part-submit-card" class="submit-card card">
+          <form id="idea-submit-form" novalidate>
+            <label for="idea-input" class="submit-label">새로운 아이디어 제안하기</label>
+            <textarea
+              id="idea-input"
+              class="idea-textarea"
+              rows="3"
+              maxlength="320"
+              placeholder="어떤 아이디어든 자유롭게 작성해 보세요!"
+            ></textarea>
+            <div class="submit-footer">
+              <div class="char-counter-wrap">
+                <span id="idea-char-count" class="char-counter">0 / 300</span>
+                <span id="idea-error-msg" class="form-error-inline hidden" role="alert"></span>
+              </div>
+              <button type="submit" id="idea-submit-btn" class="btn btn-primary">
+                아이디어 제출
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div id="part-submit-locked-msg" class="notice-banner notice-locked hidden">
+          <strong>🔒 현재 아이디어 제출이 잠겨 있습니다</strong>
+          <p>이제 마음에 드는 아이디어에 좋아요를 눌러 투표해 주세요!</p>
+        </div>
+
+        <!-- Participant Ideas List Controls -->
+        <div class="list-controls-bar">
+          <div class="part-count-info">
+            전체 아이디어 <strong id="part-idea-count">0</strong>개
+          </div>
+          <div class="sort-tabs" role="tablist" aria-label="정렬 기준">
+            <button type="button" class="sort-tab active" data-sort="popular" id="part-sort-popular">
+              🔥 인기순
+            </button>
+            <button type="button" class="sort-tab" data-sort="latest" id="part-sort-latest">
+              🕒 최신순
+            </button>
+          </div>
+        </div>
+
+        <!-- Participant Ideas List -->
+        <div id="part-ideas-list" class="part-ideas-list">
+          <!-- Rendered by JS -->
+        </div>
+
+        <div id="part-ideas-empty" class="empty-state card hidden">
+          <div class="empty-icon">✨</div>
+          <h3>첫 번째 아이디어를 남겨보세요!</h3>
+          <p>작성한 아이디어는 익명으로 등록되어 모두에게 실시간으로 공유됩니다.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Simulated Google OAuth Picker -->
+  <div id="modal-google-auth" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="google-modal-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="google-modal-title">Google 계정 선택</h2>
+        <button type="button" class="modal-close" data-close-modal="modal-google-auth" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">Idea Vote 진행자로 로그인할 계정을 선택하세요.</p>
+        <div class="google-account-list">
+          <button type="button" class="google-account-item" data-email="host@company.com" data-name="김진행 (Host)">
+            <span class="account-avatar">김</span>
+            <div class="account-info">
+              <strong>김진행 (Host)</strong>
+              <span>host@company.com</span>
+            </div>
+          </button>
+          <button type="button" class="google-account-item" data-email="teamlead@company.com" data-name="이팀장">
+            <span class="account-avatar" style="background:#0f766e;">이</span>
+            <div class="account-info">
+              <strong>이팀장</strong>
+              <span>teamlead@company.com</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="divider-h"><span>또는 직접 입력</span></div>
+
+        <form id="custom-google-form" class="stack-form">
+          <input type="text" id="custom-host-name" class="input" placeholder="이름 (예: 홍길동)" required />
+          <input type="email" id="custom-host-email" class="input" placeholder="이메일 (예: user@gmail.com)" required />
+          <button type="submit" class="btn btn-primary btn-block">이 계정으로 계속하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Edit Workshop -->
+  <div id="modal-workshop-form" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ws-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="ws-modal-title">새 워크숍 만들기</h2>
+        <button type="button" class="modal-close" data-close-modal="modal-workshop-form" aria-label="닫기">✕</button>
+      </div>
+      <form id="workshop-form" class="modal-body stack-form">
+        <input type="hidden" id="ws-edit-id" value="" />
+        <div class="form-group">
+          <label for="ws-title-input" class="form-label">워크숍 주제 <span class="required">*</span></label>
+          <input
+            type="text"
+            id="ws-title-input"
+            class="input"
+            maxlength="100"
+            placeholder="예: 우리 회사의 회의 문화를 개선할 방법은?"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="ws-desc-input" class="form-label">안내 문구 (선택)</label>
+          <textarea
+            id="ws-desc-input"
+            class="textarea"
+            rows="3"
+            maxlength="250"
+            placeholder="예: 작은 아이디어도 좋아요. 자유롭게 제안해 주세요!"
+          ></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-workshop-form">취소</button>
+          <button type="submit" id="ws-form-submit-btn" class="btn btn-primary">워크숍 생성</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: QR Code Zoom -->
+  <div id="modal-qr-zoom" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal-card modal-sm text-center">
+      <div class="modal-header">
+        <h2 id="qr-modal-title">워크숍 참여 QR 코드</h2>
+        <button type="button" class="modal-close" data-close-modal="modal-qr-zoom" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">스마트폰 카메라로 스캔하여 바로 참여하세요.</p>
+        <div class="qr-zoom-wrap">
+          <canvas id="zoom-qr-canvas" width="240" height="240"></canvas>
+        </div>
+        <div class="qr-zoom-code" id="zoom-join-code">000000</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Delete Confirmation -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="confirm-modal-title">삭제 확인</h2>
+        <button type="button" class="modal-close" data-close-modal="modal-confirm" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-msg" class="modal-desc">정말 삭제하시겠습니까?</p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-confirm">취소</button>
+          <button type="button" id="confirm-ok-btn" class="btn btn-danger">삭제</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
